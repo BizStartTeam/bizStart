@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date
 from django.conf import settings
 from django.db import models
 
@@ -32,7 +32,7 @@ class BudgetItem(SyncModel):
     amount = models.PositiveIntegerField()
 
     def __str__(self):
-        return self.name, self.amount
+        return f"{self.name}: {self.amount}"
 
 
 class Transaction(SyncModel):  # taki Dailytracker pieniążków
@@ -41,14 +41,14 @@ class Transaction(SyncModel):  # taki Dailytracker pieniążków
         EXPENSE = "expense"
 
     business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name="transactions")
-    kind = models.CharField(max_length=7, choices=Kind) # trzeba to będzie ustalić jako wybór w tabeli niżeli ręczne wpisywane
+    kind = models.CharField(max_length=7, choices=Kind.choices) # trzeba to będzie ustalić jako wybór w tabeli niżeli ręczne wpisywane
     amount = models.PositiveIntegerField()
     category = models.CharField(max_length=50, blank=True)
-    date = models.DateField(default=datetime.date.today)
-    note = models.CharField(blank=True)
+    date = models.DateField(default=date.today)
+    note = models.CharField(max_length=255, blank=True)
 
     def __str__(self):
-        return self.business, self.kind, self.amount, self.category, self.date
+        return f"{self.business}: {self.kind} {self.amount} on {self.date}"
 
 
 class Scenario(SyncModel):     # gdyby coś szło nie tak, takie symulowamie czy pewne np. transkacje mają sens
@@ -59,7 +59,7 @@ class Scenario(SyncModel):     # gdyby coś szło nie tak, takie symulowamie czy
     savings_pct = models.PositiveSmallIntegerField(default=0)
 
     def __str__(self):
-        return self.name, self.business
+        return f"{self.name} ({self.business})"
 
 
 # Create your models here.
