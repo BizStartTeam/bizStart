@@ -1,6 +1,9 @@
 from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticated
-
+from rest_framework import generics, permissions, status
+from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
+from rest_framework_simplejwt.tokens import RefreshToken
 from .models import Business, BudgetItem, Transaction, Scenario
 from .serializers import (
     BusinessSerializer,
@@ -8,6 +11,27 @@ from .serializers import (
     TransactionSerializer,
     ScenarioSerializer,
 )
+
+from .serializers import RegisterSerializer
+
+
+class RegisterThrottle(AnonRateThrottle):
+    rate = "30/hour"
+
+
+class RegisterView(generics.CreateAPIView):
+    serializer_class = RegisterSerializer
+    permission_classes = (permissions.AllowAny,)
+    throttle_classes = (RegisterThrottle,)
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+        refresh = RefreshToken.for_user(user)
+        return Response(
+            {"refresh": str(refresh), "access": str(refresh.access_token)}, status=status.HTTP_201_CREATED,
+        )
 
 
 class ActiveOwnedModelViewSet(viewsets.ModelViewSet):
