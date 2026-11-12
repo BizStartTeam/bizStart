@@ -1,19 +1,43 @@
 :root {
-  font-family: Arial, Helvetica, sans-serif;
-  color: #243d32;
-  background: #f8f9f5;
+  font-family: "Segoe UI", Roboto, "Noto Sans", Ubuntu, Arial, sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-weight: 400;
-  font-size: 15px;
-  line-height: 1.5;
+  font-size: 16px;
+  line-height: 1.45;
   color-scheme: light;
-  --green: #244c3a;
-  --muted: #6d776e;
-  --line: #e4e8df;
-  --cream: #f1f3d8;
+
+  /* Warm earth palette with blue accents */
+  --cream: #fdf6ea;
+  --paper: #fffdf8;
+  --sand: #f6e6c9;
+  --sand-dark: #e3c79a;
+  --brown: #6b3f22;
+  --brown-2: #8f5b33;
+  --ink: #3a2414;
+  --muted: #86684f;
+  --green: #2f7d4f;
+  --green-dark: #1f5a38;
+  --green-soft: #dcefd8;
+  --orange: #e8742a;
+  --orange-dark: #c2581a;
+  --orange-soft: #fde3cc;
+  --amber: #f2a93b;
+  --amber-soft: #fdeecf;
+  --clay: #c4532d;
+  --clay-soft: #f7d9cc;
+  --blue: #2a8bb8;
+  --blue-dark: #1d6a8f;
+  --blue-soft: #d9edf7;
+  --teal: #2b9a8f;
+  --teal-soft: #d5efec;
+  --line: #eedcbf;
+  --shadow: 0 6px 18px rgb(107 63 34 / 0.12);
+  --radius: 22px;
+
+  color: var(--ink);
+  background: var(--cream);
 }
 * {
   box-sizing: border-box;
@@ -21,11 +45,13 @@
 body {
   margin: 0;
   min-width: 320px;
+  background: var(--cream);
 }
 button,
 input,
 select {
   font: inherit;
+  color: inherit;
 }
 button,
 a,
@@ -42,23 +68,16 @@ button {
 }
 button:disabled {
   cursor: not-allowed;
-  opacity: 0.5;
+  opacity: 0.45;
 }
 a {
   color: inherit;
 }
-button {
-  color: inherit;
+:focus-visible {
+  outline: 4px solid var(--blue);
+  outline-offset: 3px;
 }
-button:focus-visible,
-a:focus-visible,
-select:focus-visible,
-input:focus-visible {
-  outline: 3px solid #b58b39;
-  outline-offset: 4px;
-}
-button svg,
-a svg {
+svg {
   flex-shrink: 0;
 }
 h1,
@@ -70,7 +89,8 @@ p {
 h1,
 h2,
 h3 {
-  font-weight: 600;
+  font-weight: 800;
+  line-height: 1.15;
 }
 input,
 select {
@@ -99,6 +119,6 @@ select {
   top: 12px;
 }
 ::selection {
-  background: #dce6b9;
-  color: #193e2b;
+  background: var(--amber-soft);
+  color: var(--ink);
 }

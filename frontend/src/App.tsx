@@ -1,12 +1,23 @@
 import { useEffect, useState } from "react";
 import { Icon, type IconName } from "./components/Icon";
 import { BudgetEditor } from "./components/BudgetEditor";
-import { db, type Budget } from "./lib/db";
+import { EntryDialog } from "./components/EntryDialog";
+import { Welcome } from "./components/Welcome";
+import { BusinessPage } from "./components/BusinessPage";
+import { IdeaPage } from "./components/IdeaPage";
+import { GuidePage } from "./components/GuidePage";
+import { db, type Budget, type Entry } from "./lib/db";
 import { copy, type Language } from "./lib/copy";
-import { formatMoney, totalBudget } from "./lib/money";
+import type { BusinessTypeId } from "./lib/catalog";
 import "./App.css";
 
-type Page = "home" | "guide";
+type Page = "home" | "business" | "idea" | "guide";
+
+const languages: { id: Language; short: string; name: string }[] = [
+  { id: "en", short: "EN", name: "English" },
+  { id: "sw", short: "SW", name: "Kiswahili" },
+  { id: "fr", short: "FR", name: "Français" },
+];
 
 function App() {
   const [language, setLanguage] = useState<Language>(() => {
@@ -19,8 +30,10 @@ function App() {
   });
   const [page, setPage] = useState<Page>("home");
   const [budgets, setBudgets] = useState<Budget[]>([]);
+  const [entries, setEntries] = useState<Entry[]>([]);
   const [editing, setEditing] = useState<Budget | "new" | null>(null);
-  const [businessType, setBusinessType] = useState("");
+  const [newKind, setNewKind] = useState<BusinessTypeId>("other");
+  const [adding, setAdding] = useState<Entry["kind"] | null>(null);
   const [storageError, setStorageError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState(false);
@@ -31,17 +44,20 @@ function App() {
     try {
       localStorage.setItem("bizstart-language", language);
     } catch {
-      /* Selection still works without persistent storage. */
+      /* Storage blocked – language just won't be remembered. */
     }
   }, [language]);
+
   useEffect(() => {
     let active = true;
-    db.budgets
-      .orderBy("updatedAt")
-      .reverse()
-      .toArray()
-      .then((rows) => {
-        if (active) setBudgets(rows);
+    Promise.all([
+      db.budgets.orderBy("updatedAt").reverse().toArray(),
+      db.entries.orderBy("createdAt").reverse().toArray(),
+    ])
+      .then(([budgetRows, entryRows]) => {
+        if (!active) return;
+        setBudgets(budgetRows);
+        setEntries(entryRows);
       })
       .catch(() => {
         if (active) setStorageError(true);
@@ -54,10 +70,16 @@ function App() {
     };
   }, []);
 
-  function startBudget(type = "") {
-    setBusinessType(type);
-    setEditing("new");
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(false), 2500);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  function go(next: Page) {
+    setPage(next);
     setNotice(false);
+    window.scrollTo({ top: 0 });
   }
   async function saveBudget(budget: Budget) {
     await db.budgets.put(budget);
@@ -74,233 +96,151 @@ function App() {
     setBudgets((current) => current.filter((item) => item.id !== id));
     setEditing(null);
   }
+  async function saveEntry(entry: Entry) {
+    await db.entries.put(entry);
+    setEntries((current) => [entry, ...current]);
+    setAdding(null);
+    setNotice(true);
+  }
+  async function deleteEntry(id: string) {
+    try {
+      await db.entries.delete(id);
+      setEntries((current) => current.filter((item) => item.id !== id));
+    } catch {
+      setStorageError(true);
+    }
+  }
+
   const navigation: { id: Page; icon: IconName; label: string }[] = [
     { id: "home", icon: "home", label: t.home },
+    { id: "business", icon: "shop", label: t.business },
+    { id: "idea", icon: "bulb", label: t.idea },
     { id: "guide", icon: "book", label: t.guide },
   ];
-  const plans = (
-    <section className="plans-section" aria-labelledby="plans-title">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">{t.plansEyebrow}</p>
-          <h2 id="plans-title">{t.plans}</h2>
-        </div>
-        
-        {page === "home" && (
-          <button
-            className="button button-primary button-small"
-            onClick={() => startBudget()}
-          >
-            <Icon name="plus" size={18} />
-            {t.newPlan}
-          </button>
-        )}
-      </div>
-      {loading ? (
-        <p role="status">{t.loading}</p>
-      ) : storageError ? (
-        <p className="error-message" role="alert">
-          {t.storageError}
-        </p>
-      ) : budgets.length === 0 ? (
-        <div className="empty-plans">
-          <span className="empty-icon">
-            <Icon name="plans" size={28} />
-          </span>
-          <div>
-            <h3>{t.empty}</h3>
-            <p>{t.emptyDescription}</p>
-          </div>
-          <button className="text-button" onClick={() => startBudget()}>
-            {t.createFirst}
-            <Icon name="arrow" size={18} />
-          </button>
-        </div>
-      ) : (
-        <div className="plan-list">
-          {budgets.map((budget) => (
-            <button
-              className="plan-row"
-              key={budget.id}
-              onClick={() => {
-                setEditing(budget);
-                setNotice(false);
-              }}
-            >
-              <span className="plan-icon">
-                <Icon name="shop" size={23} />
-              </span>
-              <span className="plan-info">
-                <strong>{budget.name}</strong>
-                <span>
-                  {t.local} · {budget.items.length} {t.items}
-                </span>
-              </span>
-              <span className="plan-amount">
-                {formatMoney(totalBudget(budget.items), language)}
-                <Icon name="arrow" size={18} />
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
-      <p className="device-note">
-        <Icon name="device" size={15} />
-        {t.localNotice}
-      </p>
-    </section>
-  );
+  const navButtons = navigation.map((item) => (
+    <button
+      key={item.id}
+      className={`nav-${item.id} ${page === item.id ? "active" : ""}`}
+      aria-current={page === item.id ? "page" : undefined}
+      onClick={() => go(item.id)}
+    >
+      <span className="nav-icon">
+        <Icon name={item.icon} size={24} />
+      </span>
+      <span className="nav-label">{item.label}</span>
+    </button>
+  ));
 
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">
         {t.skip}
       </a>
-      <aside className="sidebar">
-        <a
-          className="brand"
-          href="#"
-          onClick={(event) => {
-            event.preventDefault();
-          }}
-          aria-label="BizStart"
-        >
-          <span className="brand-symbol">
-            <Icon name="sprout" size={26} />
+      <header className="topbar">
+        <button className="brand" onClick={() => go("home")} aria-label="BizStart">
+          <img src="/brand.svg" alt="" width="44" height="44" />
+          <span className="brand-name">
+            <span className="b1">Biz</span>
+            <span className="b2">Start</span>
           </span>
-          <span>
-            biz<span className="brand-light">start</span>
-            <span className="brand-dot">.</span>
-          </span>
-        </a>
-        <div className="workspace-label">{t.workspace}</div>
-        <nav aria-label={t.workspace}>
-          {navigation.map((item) => (
+        </button>
+        <nav className="top-nav" aria-label="BizStart">
+          {navButtons}
+        </nav>
+        <div className="language-switch" role="group" aria-label={t.language}>
+          <Icon name="globe" size={18} />
+          {languages.map((item) => (
             <button
               key={item.id}
-              className={`nav-item ${page === item.id ? "active" : ""}`}
-              aria-current={page === item.id ? "page" : undefined}
-              onClick={() => {
-                setPage(item.id);
-                setNotice(false);
-              }}
+              lang={item.id}
+              aria-label={item.name}
+              aria-pressed={language === item.id}
+              className={language === item.id ? "active" : ""}
+              onClick={() => setLanguage(item.id)}
             >
-              <Icon name={item.icon} size={21} />
-              {item.label}
-              {page === item.id && <span className="nav-dot" />}
+              {item.short}
             </button>
           ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="location">
-            <Icon name="pin" size={17} />
-            Kakuma, Kenya
-          </div>
-          <div className="foundation">
-            {t.initiative}
-            <strong>Unsung Heroes Foundation</strong>
-          </div>
         </div>
-      </aside>
-      <div className="main-shell">
-        <header className="topbar">
-          <span className="breadcrumb">{t[page]}</span>
-          <div className="topbar-actions">
-            <label className="language-picker">
-              <Icon name="globe" size={18} />
-              <span className="sr-only">{t.language}</span>
-              <select
-                value={language}
-                onChange={(event) =>
-                  setLanguage(event.target.value as Language)
-                }
-              >
-                <option value="en">English</option>
-                <option value="sw">Kiswahili</option>
-                <option value="fr">Français</option>
-              </select>
-            </label>
-            <span className="currency-tag">KES</span>
-          </div>
-        </header>
-        <main id="main-content" className={`main-content ${page}-page`}>
-          {notice && (
-            <div className="success-notice" role="status">
-              <Icon name="check" size={18} />
-              {t.saved}
-            </div>
-          )}
-          {page === "home" && (
-            <>
-              <div className="page-intro">
-                <p className="eyebrow">{t.plansEyebrow}</p>
-                <h1>{t.plans}</h1>
-                <p>{t.plansIntro}</p>
-              </div>
-              {plans}
-            </>
-          )}
-          {page === "guide" && (
-            <>
-              <div className="page-intro">
-                <p className="eyebrow">{t.howLink}</p>
-                <h1>{t.guideTitle}</h1>
-                <p>{t.guideIntro}</p>
-              </div>
-              <div className="guide-list">
-                {t.steps.map((step, index) => (
-                  <section className="guide-step" key={step.title}>
-                    <span className="step-number">0{index + 1}</span>
-                    <div>
-                      <h2>{step.title}</h2>
-                      <p>{step.text}</p>
-                      <p>{t.guideDetails[index]}</p>
-                    </div>
-                  </section>
-                ))}
-              </div>
-              <div className="guide-tip">
-                <Icon name="sprout" size={25} />
-                <div>
-                  <h3>{t.tip}</h3>
-                  <p>{t.tipText}</p>
-                </div>
-              </div>
-              <button
-                className="button button-primary"
-                onClick={() => startBudget()}
-              >
-                {t.create}
-                <Icon name="arrow" size={19} />
-              </button>
-            </>
-          )}
-          <footer className="page-footer">
-            <span>{t.footer}</span>
-            <span>{t.currency}</span>
-          </footer>
-        </main>
-      </div>
-      <nav className="mobile-nav" aria-label={t.workspace}>
-        {navigation.map((item) => (
-          <button
-            key={item.id}
-            className={page === item.id ? "active" : ""}
-            aria-current={page === item.id ? "page" : undefined}
-            onClick={() => {
-              setPage(item.id);
-              setNotice(false);
+      </header>
+
+      <main id="main-content" className={`main-content page-${page}`}>
+        {storageError && page !== "idea" && (
+          <p className="error-message" role="alert">
+            {t.storageError}
+          </p>
+        )}
+        {page === "home" && (
+          <Welcome
+            t={t}
+            language={language}
+            onBusiness={() => go("business")}
+            onIdea={() => go("idea")}
+          />
+        )}
+        {page === "business" && (
+          <BusinessPage
+            t={t}
+            language={language}
+            entries={entries}
+            loading={loading}
+            onAdd={(kind) => setAdding(kind)}
+            onDelete={deleteEntry}
+          />
+        )}
+        {page === "idea" && (
+          <IdeaPage
+            t={t}
+            language={language}
+            budgets={budgets}
+            loading={loading}
+            storageError={storageError}
+            onStart={(kind) => {
+              setNewKind(kind);
+              setEditing("new");
             }}
-          >
-            <Icon name={item.icon} size={21} />
-            <span>{item.label}</span>
-          </button>
-        ))}
+            onOpen={(budget) => setEditing(budget)}
+          />
+        )}
+        {page === "guide" && (
+          <GuidePage
+            t={t}
+            language={language}
+            onBusiness={() => go("business")}
+            onIdea={() => go("idea")}
+          />
+        )}
+        <footer className="page-footer">
+          <span className="footer-dots" aria-hidden="true">
+            <i /><i /><i /><i />
+          </span>
+        </footer>
+      </main>
+
+      <nav className="bottom-nav" aria-label="BizStart">
+        {navButtons}
       </nav>
+
+      {notice && (
+        <div className="toast" role="status">
+          <Icon name="check" size={22} stroke={3} />
+          {t.saved}
+        </div>
+      )}
+      {adding && (
+        <EntryDialog
+          kind={adding}
+          t={t}
+          language={language}
+          onClose={() => setAdding(null)}
+          onSave={saveEntry}
+        />
+      )}
       {editing && (
         <BudgetEditor
           budget={editing === "new" ? undefined : editing}
-          businessType={businessType}
+          kind={newKind}
+          t={t}
           language={language}
           onClose={() => setEditing(null)}
           onSave={saveBudget}
