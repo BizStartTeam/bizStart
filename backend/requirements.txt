@@ -1,0 +1,28 @@
+# --- CORE ---
+Django>=5.0,<6.0
+djangorestframework>=3.15,<4.0
+
+# --- BAZA DANYCH ---
+# Adapter PostgreSQL dla Pythona (wersja binary nie wymaga kompilacji narzędzi systemowych)
+psycopg2-binary>=2.9,<3.0
+
+# --- KOMUNIKACJA Z FRONTENDEM (PWA) ---
+# Niezbędne, aby React (Vite) odpalony na innej domenie/porcie mógł uderzać do API Django
+django-cors-headers>=4.3,<5.0
+
+# --- AUTENTYKACJA ---
+# Tokeny JWT (JSON Web Tokens) - najlepszy standard do logowania z aplikacji mobilnych/PWA
+djangorestframework-simplejwt>=5.3,<6.0
+
+# --- INTEGRACJA Z AI (OpenRouter) ---
+# Klient HTTP do wysyłania promptów z Django do OpenRouter API
+requests>=2.31,<3.0
+# httpx>=0.27,<1.0  # Odkomentuj zamiast 'requests', jeśli będziesz chciał robić asynchroniczne calle do API (async views w Django)
+
+# --- ZARZĄDZANIE ŚRODOWISKIEM ---
+# Do bezpiecznego wczytywania haseł (baza, klucz OpenRouter) z pliku .env
+django-environ>=0.11,<1.0
+
+# --- PRODUKCJA (VPS) ---
+# Serwer WSGI do odpalenia aplikacji na VPSie za Nginxem
+gunicorn>=21.2,<22.0
