@@ -27,6 +27,19 @@ db.sqlite3
 db.sqlite3-journal
 /backend/staticfiles/
 /backend/media/
+local_settings.py
+
+# Lokalny PostgreSQL z venv (backend/devdb.py) – dane bazy, logi, pliki z hasłem
+.pgdata/
+.pgdata*.log
+*.pw
+*.pgpass
+.pgpass
+
+# Sekrety / klucze
+*.pem
+*.key
+secrets.json
 
 # Testy frontendu
 coverage/
