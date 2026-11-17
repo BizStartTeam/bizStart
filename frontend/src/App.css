@@ -1387,3 +1387,28 @@
     animation: none !important;
   }
 }
+
+/* ───────── Sign in ───────── */
+.login-fields {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+  border: 0;
+  padding: 0;
+}
+.account-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.link-button {
+  background: none;
+  border: 0;
+  padding: 8px 0;
+  color: var(--green-dark);
+  font-weight: 800;
+  text-decoration: underline;
+  cursor: pointer;
+}

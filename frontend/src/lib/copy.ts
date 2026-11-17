@@ -63,6 +63,12 @@ type Copy = {
   storageError: string;
   saveError: string;
   savedHere: string;
+  savedOnline: string;
+  signIn: string;
+  signOut: string;
+  username: string;
+  password: string;
+  signInError: string;
   saved: string;
   close: string;
   guideBusiness: string[];
@@ -150,6 +156,12 @@ const en: Copy = {
   storageError: "Cannot save on this phone. Check browser settings.",
   saveError: "Not saved. Try again.",
   savedHere: "Saved on this phone only",
+  savedOnline: "Saved in your account",
+  signIn: "Sign in",
+  signOut: "Sign out",
+  username: "User name",
+  password: "Password",
+  signInError: "Wrong name or password.",
   saved: "Saved!",
   close: "Close",
   guideBusiness: [
@@ -247,6 +259,12 @@ export const copy: Record<Language, Copy> = {
     storageError: "Haiwezi kuhifadhi kwenye simu hii. Angalia kivinjari.",
     saveError: "Haijahifadhiwa. Jaribu tena.",
     savedHere: "Imehifadhiwa kwenye simu hii tu",
+    savedOnline: "Imehifadhiwa kwenye akaunti yako",
+    signIn: "Ingia",
+    signOut: "Toka",
+    username: "Jina la mtumiaji",
+    password: "Nenosiri",
+    signInError: "Jina au nenosiri si sahihi.",
     saved: "Imehifadhiwa!",
     close: "Funga",
     guideBusiness: [
@@ -341,6 +359,12 @@ export const copy: Record<Language, Copy> = {
     storageError: "Impossible d’enregistrer sur ce téléphone. Vérifiez le navigateur.",
     saveError: "Non enregistré. Réessayez.",
     savedHere: "Enregistré sur ce téléphone seulement",
+    savedOnline: "Enregistré dans votre compte",
+    signIn: "Se connecter",
+    signOut: "Se déconnecter",
+    username: "Nom d’utilisateur",
+    password: "Mot de passe",
+    signInError: "Nom ou mot de passe incorrect.",
     saved: "Enregistré !",
     close: "Fermer",
     guideBusiness: [

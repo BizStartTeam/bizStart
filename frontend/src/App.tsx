@@ -6,7 +6,15 @@ import { Welcome } from "./components/Welcome";
 import { BusinessPage } from "./components/BusinessPage";
 import { IdeaPage } from "./components/IdeaPage";
 import { GuidePage } from "./components/GuidePage";
+import { LoginDialog } from "./components/LoginDialog";
 import { db, type Budget, type Entry } from "./lib/db";
+import { isLoggedIn, login, logout } from "./lib/api";
+import {
+  pushBusiness,
+  removeBusiness,
+  stamp,
+  syncBudgets,
+} from "./lib/businesses";
 import { copy, type Language } from "./lib/copy";
 import type { BusinessTypeId } from "./lib/catalog";
 import "./App.css";
@@ -37,6 +45,8 @@ function App() {
   const [storageError, setStorageError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState(false);
+  const [loggedIn, setLoggedIn] = useState(isLoggedIn);
+  const [signingIn, setSigningIn] = useState(false);
   const t = copy[language];
 
   useEffect(() => {
@@ -58,6 +68,7 @@ function App() {
         if (!active) return;
         setBudgets(budgetRows);
         setEntries(entryRows);
+        if (isLoggedIn()) void syncWithServer(budgetRows);
       })
       .catch(() => {
         if (active) setStorageError(true);
@@ -76,6 +87,28 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
+  /** Pull businesses from Django, push local-only/newer ones; cache result in Dexie. */
+  async function syncWithServer(local: Budget[]) {
+    try {
+      const merged = await syncBudgets(local);
+      await db.budgets.bulkPut(merged);
+      setBudgets(merged);
+    } catch {
+      // Offline or server down – keep working from the local copy.
+      setLoggedIn(isLoggedIn());
+    }
+  }
+  async function signIn(username: string, password: string) {
+    await login(username, password);
+    setLoggedIn(true);
+    setSigningIn(false);
+    await syncWithServer(budgets);
+  }
+  function signOut() {
+    logout();
+    setLoggedIn(false);
+  }
+
   function go(next: Page) {
     setPage(next);
     setNotice(false);
@@ -83,6 +116,14 @@ function App() {
   }
   async function saveBudget(budget: Budget) {
     await db.budgets.put(budget);
+    if (loggedIn) {
+      try {
+        budget = stamp(budget, await pushBusiness(budget));
+        await db.budgets.put(budget);
+      } catch {
+        // Saved locally; it will be uploaded on the next sync.
+      }
+    }
     setBudgets((current) =>
       [budget, ...current.filter((item) => item.id !== budget.id)].sort(
         (a, b) => b.updatedAt - a.updatedAt,
@@ -92,6 +133,7 @@ function App() {
     setNotice(true);
   }
   async function deleteBudget(id: string) {
+    if (loggedIn) await removeBusiness(id);
     await db.budgets.delete(id);
     setBudgets((current) => current.filter((item) => item.id !== id));
     setEditing(null);
@@ -200,6 +242,9 @@ function App() {
               setEditing("new");
             }}
             onOpen={(budget) => setEditing(budget)}
+            loggedIn={loggedIn}
+            onSignIn={() => setSigningIn(true)}
+            onSignOut={signOut}
           />
         )}
         {page === "guide" && (
@@ -234,6 +279,13 @@ function App() {
           language={language}
           onClose={() => setAdding(null)}
           onSave={saveEntry}
+        />
+      )}
+      {signingIn && (
+        <LoginDialog
+          t={t}
+          onClose={() => setSigningIn(false)}
+          onLogin={signIn}
         />
       )}
       {editing && (
