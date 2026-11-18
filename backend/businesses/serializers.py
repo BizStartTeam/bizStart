@@ -4,6 +4,7 @@ import uuid
 from django.db import transaction
 from django.utils import timezone
 from django.contrib.auth import get_user_model
+from .calculations import business_baseline, project
 
 User = get_user_model()
 
@@ -119,17 +120,32 @@ class TransactionSerializer(OwnedBusinessRelationSerializer):
 
 
 class ScenarioSerializer(OwnedBusinessRelationSerializer):
+    baseline = serializers.SerializerMethodField()
+    projection = serializers.SerializerMethodField()
+
     class Meta:
         model = Scenario
         fields = (
-            "id",
-            "business",
-            "name",
-            "sales_change_pct",
-            "cost_change_pct",
-            "savings_pct",
-            "created_at",
-            "updated_at",
-            "is_deleted",
+            "id", "business", "name",
+            "sales_change_pct", "cost_change_pct", "savings_pct",
+            "baseline", "projection",
+            "created_at", "updated_at", "is_deleted",
         )
-        read_only_fields = ("id", "created_at", "updated_at", "is_deleted")
+        read_only_fields = ("created_at", "updated_at", "is_deleted")
+        extra_kwargs = {
+            "sales_change_pct": {"min_value": -100},
+            "cost_change_pct": {"min_value": -100},
+            "savings_pct": {"max_value": 100},
+        }
+
+    def _baseline(self, obj):
+        if not hasattr(obj, "_baseline_cache"):
+            obj._baseline_cache = business_baseline(obj.business)
+        return obj._baseline_cache
+
+    def get_baseline(self, obj):
+        return self._baseline(obj)
+
+    def get_projection(self, obj):
+        base = self._baseline(obj)
+        return project(base, obj) if base else None
