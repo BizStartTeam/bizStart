@@ -70,6 +70,11 @@ button:disabled {
   cursor: not-allowed;
   opacity: 0.45;
 }
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
 a {
   color: inherit;
 }
@@ -117,6 +122,10 @@ select {
 }
 .skip-link:focus {
   top: 12px;
+}
+::selection {
+  background: var(--amber-soft);
+  color: var(--ink);
 }
 ::selection {
   background: var(--amber-soft);
