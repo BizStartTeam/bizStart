@@ -13,7 +13,13 @@ from .serializers import (
 )
 
 from .serializers import RegisterSerializer
+from django.utils.dateparse import parse_datetime
 
+def sync_filter(view, qs):
+    since = parse_datetime(view.request.query_params.get("updated_since", ""))
+    if view.action == "list" and since:
+        return qs.filter(updated_at__gt=since)
+    return qs.filter(is_deleted=False)
 
 class RegisterThrottle(AnonRateThrottle):
     rate = "30/hour"
@@ -78,8 +84,7 @@ class ScenarioViewSet(ActiveOwnedModelViewSet):
     serializer_class = ScenarioSerializer
 
     def get_queryset(self):
-        return Scenario.objects.filter(
-            business__owner=self.request.user,
-            business__is_deleted=False,
-            is_deleted=False,
-        )
+        qs = Scenario.objects.filter(
+            business__owner=self.request.user
+        ).select_related("business")
+        return sync_filter(self, qs)
