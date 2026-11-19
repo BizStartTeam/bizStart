@@ -4,6 +4,7 @@ import uuid
 from django.db import transaction
 from django.utils import timezone
 from django.contrib.auth import get_user_model
+from .calculations import business_baseline, project
 
 User = get_user_model()
 
@@ -46,33 +47,37 @@ class BusinessSerializer(serializers.ModelSerializer):
                   "created_at", "updated_at", "is_deleted")
         read_only_fields = ("owner", "created_at", "updated_at", "is_deleted")
 
-        @transaction.atomic
-        def create(self, validated_data):
-            items = validated_data.pop("startup_items", [])
-            business = Business.objects.create(**validated_data)
-            self._save_items(business, items)
-            return business
+    @transaction.atomic
+    def create(self, validated_data):
+        items = validated_data.pop("startup_items", [])
+        business = Business.objects.create(**validated_data)
+        self._save_items(business, items)
+        return business
 
-        @transaction.atomic
-        def update(self, instance, validated_data):
-            items = validated_data.pop("startup_items", None)
-            instance = super().update(instance, validated_data)
-            if items is not None:
-                self._save_items(instance, items)
-            return instance
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        items = validated_data.pop("startup_items", None)
+        instance = super().update(instance, validated_data)
+        if items is not None:
+            self._save_items(instance, items)
+        return instance
 
-        def _save_items(self, business, items):
-            kept = []
-            for item in items:
-                item_id = item.pop("id", None) or uuid.uuid4()
-                BudgetItem.objects.update_or_create(
-                    id=item_id, business=business,
-                    defaults={**item, "is_deleted": False},
-                )
-                kept.append(item_id)
-            business.startup_items.exclude(id__in=kept).filter(is_deleted=False).update(
-                is_deleted=True, updated_at=timezone.now()
+    def _save_items(self, business, items):
+        kept = []
+        for item in items:
+            item_id = item.pop("id", None) or uuid.uuid4()
+            BudgetItem.objects.update_or_create(
+                id=item_id, business=business,
+                defaults={
+                    **item,
+                    "amount": item.get("unit_price", 0) * item.get("quantity", 1),
+                    "is_deleted": False,
+                },
             )
+            kept.append(item_id)
+        business.startup_items.exclude(id__in=kept).filter(is_deleted=False).update(
+            is_deleted=True, updated_at=timezone.now()
+        )
 
 
 class OwnedBusinessRelationSerializer(serializers.ModelSerializer):
@@ -115,17 +120,32 @@ class TransactionSerializer(OwnedBusinessRelationSerializer):
 
 
 class ScenarioSerializer(OwnedBusinessRelationSerializer):
+    baseline = serializers.SerializerMethodField()
+    projection = serializers.SerializerMethodField()
+
     class Meta:
         model = Scenario
         fields = (
-            "id",
-            "business",
-            "name",
-            "sales_change_pct",
-            "cost_change_pct",
-            "savings_pct",
-            "created_at",
-            "updated_at",
-            "is_deleted",
+            "id", "business", "name",
+            "sales_change_pct", "cost_change_pct", "savings_pct",
+            "baseline", "projection",
+            "created_at", "updated_at", "is_deleted",
         )
-        read_only_fields = ("id", "created_at", "updated_at", "is_deleted")
+        read_only_fields = ("created_at", "updated_at", "is_deleted")
+        extra_kwargs = {
+            "sales_change_pct": {"min_value": -100},
+            "cost_change_pct": {"min_value": -100},
+            "savings_pct": {"max_value": 100},
+        }
+
+    def _baseline(self, obj):
+        if not hasattr(obj, "_baseline_cache"):
+            obj._baseline_cache = business_baseline(obj.business)
+        return obj._baseline_cache
+
+    def get_baseline(self, obj):
+        return self._baseline(obj)
+
+    def get_projection(self, obj):
+        base = self._baseline(obj)
+        return project(base, obj) if base else None
