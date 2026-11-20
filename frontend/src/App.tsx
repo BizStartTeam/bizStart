@@ -7,7 +7,9 @@ import { BusinessPage } from "./components/BusinessPage";
 import { IdeaPage } from "./components/IdeaPage";
 import { GuidePage } from "./components/GuidePage";
 import { LoginDialog } from "./components/LoginDialog";
-import { db, type Budget, type Entry } from "./lib/db";
+import { PlanIcon, PlanPage } from "./components/PlanPage";
+import { ScenarioEditor } from "./components/ScenarioEditor";
+import { db, type Budget, type Entry, type Scenario } from "./lib/db";
 import { isLoggedIn, login, logout } from "./lib/api";
 import {
   pushBusiness,
@@ -15,11 +17,19 @@ import {
   stamp,
   syncBudgets,
 } from "./lib/businesses";
+import {
+  pushScenario,
+  removeScenario,
+  stampScenario,
+  syncScenarios,
+} from "./lib/Scenarios.ts";
+import { monthlyBaseline, newestFirst } from "./lib/scenarioMath";
+import { planCopy } from "./lib/planCopy";
 import { copy, type Language } from "./lib/copy";
 import type { BusinessTypeId } from "./lib/catalog";
 import "./App.css";
 
-type Page = "home" | "business" | "idea" | "guide";
+type Page = "home" | "business" | "idea" | "plan" | "guide";
 
 const languages: { id: Language; short: string; name: string }[] = [
   { id: "en", short: "EN", name: "English" },
@@ -39,7 +49,9 @@ function App() {
   const [page, setPage] = useState<Page>("home");
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [entries, setEntries] = useState<Entry[]>([]);
+  const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [editing, setEditing] = useState<Budget | "new" | null>(null);
+  const [editingScenario, setEditingScenario] = useState<Scenario | "new" | null>(null);
   const [newKind, setNewKind] = useState<BusinessTypeId>("other");
   const [adding, setAdding] = useState<Entry["kind"] | null>(null);
   const [storageError, setStorageError] = useState(false);
@@ -63,12 +75,15 @@ function App() {
     Promise.all([
       db.budgets.orderBy("updatedAt").reverse().toArray(),
       db.entries.orderBy("createdAt").reverse().toArray(),
+      db.scenarios.orderBy("updatedAt").reverse().toArray(),
     ])
-      .then(([budgetRows, entryRows]) => {
+      .then(([budgetRows, entryRows, scenarioRows]) => {
         if (!active) return;
-        setBudgets(budgetRows);
+        // Rows marked `deleted` only wait for the server to confirm; don't show them.
+        setBudgets(budgetRows.filter((budget) => !budget.deleted));
         setEntries(entryRows);
-        if (isLoggedIn()) void syncWithServer(budgetRows);
+        setScenarios(scenarioRows.filter((scenario) => !scenario.deleted));
+        if (isLoggedIn()) void syncWithServer();
       })
       .catch(() => {
         if (active) setStorageError(true);
@@ -87,12 +102,22 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  /** Pull businesses from Django, push local-only/newer ones; cache result in Dexie. */
-  async function syncWithServer(local: Budget[]) {
+  /**
+   * Pull businesses and scenarios from Django, push local-only/newer ones and
+   * pending deletes; cache the result in Dexie. Always reads Dexie, so it also
+   * sees rows deleted while offline.
+   */
+  async function syncWithServer() {
     try {
-      const merged = await syncBudgets(local);
-      await db.budgets.bulkPut(merged);
-      setBudgets(merged);
+      const mergedBudgets = await syncBudgets(await db.budgets.toArray());
+      await db.budgets.bulkPut(mergedBudgets);
+      setBudgets(mergedBudgets);
+      const mergedScenarios = await syncScenarios(
+        await db.scenarios.toArray(),
+        mergedBudgets.map((budget) => budget.id),
+      );
+      await db.scenarios.bulkPut(mergedScenarios);
+      setScenarios(mergedScenarios);
     } catch {
       // Offline or server down – keep working from the local copy.
       setLoggedIn(isLoggedIn());
@@ -102,7 +127,7 @@ function App() {
     await login(username, password);
     setLoggedIn(true);
     setSigningIn(false);
-    await syncWithServer(budgets);
+    await syncWithServer();
   }
   function signOut() {
     logout();
@@ -133,10 +158,55 @@ function App() {
     setNotice(true);
   }
   async function deleteBudget(id: string) {
-    if (loggedIn) await removeBusiness(id);
-    await db.budgets.delete(id);
+    const budget = budgets.find((item) => item.id === id);
     setBudgets((current) => current.filter((item) => item.id !== id));
     setEditing(null);
+    if (!budget) return;
+    await db.budgets.put({ ...budget, deleted: true, updatedAt: Date.now() });
+    if (loggedIn) {
+      try {
+        await removeBusiness(id);
+        await db.budgets.delete(id);
+      } catch {
+        // Will be retried on the next sync.
+      }
+    }
+  }
+  async function saveScenario(scenario: Scenario) {
+    await db.scenarios.put(scenario);
+    let saved = scenario;
+    if (loggedIn && scenario.budgetId) {
+      try {
+        saved = stampScenario(
+          scenario,
+          await pushScenario({ ...scenario, budgetId: scenario.budgetId }),
+        );
+        await db.scenarios.put(saved);
+      } catch {
+        // Saved locally; it will be uploaded on the next sync.
+      }
+    }
+    setScenarios((current) =>
+      [saved, ...current.filter((item) => item.id !== saved.id)].sort(newestFirst),
+    );
+    setEditingScenario(null);
+    setNotice(true);
+  }
+  async function deleteScenario(id: string) {
+    const scenario = scenarios.find((item) => item.id === id);
+    setScenarios((current) => current.filter((item) => item.id !== id));
+    setEditingScenario(null);
+    if (!scenario) return;
+    // Tombstone first: offline, the server delete is retried on the next sync.
+    await db.scenarios.put({ ...scenario, deleted: true, updatedAt: Date.now() });
+    if (loggedIn) {
+      try {
+        await removeScenario(id);
+        await db.scenarios.delete(id);
+      } catch {
+        // Will be retried on the next sync.
+      }
+    }
   }
   async function saveEntry(entry: Entry) {
     await db.entries.put(entry);
@@ -153,10 +223,11 @@ function App() {
     }
   }
 
-  const navigation: { id: Page; icon: IconName; label: string }[] = [
+  const navigation: { id: Page; icon?: IconName; label: string }[] = [
     { id: "home", icon: "home", label: t.home },
     { id: "business", icon: "shop", label: t.business },
     { id: "idea", icon: "bulb", label: t.idea },
+    { id: "plan", label: planCopy[language].nav },
     { id: "guide", icon: "book", label: t.guide },
   ];
   const navButtons = navigation.map((item) => (
@@ -167,7 +238,7 @@ function App() {
       onClick={() => go(item.id)}
     >
       <span className="nav-icon">
-        <Icon name={item.icon} size={24} />
+        {item.icon ? <Icon name={item.icon} size={24} /> : <PlanIcon size={24} />}
       </span>
       <span className="nav-label">{item.label}</span>
     </button>
@@ -247,6 +318,16 @@ function App() {
             onSignOut={signOut}
           />
         )}
+        {page === "plan" && (
+          <PlanPage
+            language={language}
+            entries={entries}
+            scenarios={scenarios}
+            loading={loading}
+            onEdit={setEditingScenario}
+            onBusiness={() => go("business")}
+          />
+        )}
         {page === "guide" && (
           <GuidePage
             t={t}
@@ -286,6 +367,18 @@ function App() {
           t={t}
           onClose={() => setSigningIn(false)}
           onLogin={signIn}
+        />
+      )}
+      {editingScenario && (
+        <ScenarioEditor
+          scenario={editingScenario === "new" ? undefined : editingScenario}
+          budgetId={budgets[0]?.id}
+          count={scenarios.length}
+          base={monthlyBaseline(entries)}
+          language={language}
+          onClose={() => setEditingScenario(null)}
+          onSave={saveScenario}
+          onDelete={deleteScenario}
         />
       )}
       {editing && (
