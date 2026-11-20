@@ -1,0 +1,313 @@
+/* Plan page + what-if dialog. Colours follow the budget form (cream, green, orange, peach).
+   Everything is scoped to .plan-* so it can't clash with App.css. */
+
+.plan-page,
+.plan-overlay {
+  --plan-ink: #3b2415;
+  --plan-muted: #7a6450;
+  --plan-cream: #fffcf5;
+  --plan-sand: #f2e4c9;
+  --plan-peach: #fde3cf;
+  --plan-orange: #e8702a;
+  --plan-orange-dark: #b9511a;
+  --plan-green: #2f7d52;
+  --plan-green-2: #2b9a8e;
+  --plan-green-soft: #dcefdc;
+  --plan-red: #b8412f;
+  --plan-red-soft: #f8dcd4;
+  color: var(--plan-ink);
+}
+
+.plan-page {
+  display: grid;
+  gap: 16px;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 20px 16px 24px;
+}
+.plan-page h1 {
+  margin: 0;
+  font-size: 1.9rem;
+  line-height: 1.15;
+}
+.plan-page h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.plan-intro,
+.plan-hint {
+  margin: 0;
+  color: var(--plan-muted);
+  font-size: 1.05rem;
+}
+
+/* Buttons */
+.plan-page button,
+.plan-overlay button {
+  font: inherit;
+  cursor: pointer;
+}
+.plan-page button:focus-visible,
+.plan-overlay button:focus-visible,
+.plan-overlay input:focus-visible {
+  outline: 3px solid var(--plan-orange);
+  outline-offset: 2px;
+}
+.plan-primary,
+.plan-secondary,
+.plan-danger {
+  min-height: 52px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 26px;
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+.plan-primary {
+  background: var(--plan-green);
+  color: #fff;
+}
+.plan-secondary {
+  background: var(--plan-sand);
+  color: var(--plan-ink);
+}
+.plan-danger {
+  background: var(--plan-red-soft);
+  color: var(--plan-red);
+}
+.plan-add {
+  width: 100%;
+  min-height: 60px;
+  border: 3px dashed var(--plan-orange);
+  border-radius: 20px;
+  background: transparent;
+  color: var(--plan-orange-dark);
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+/* Baseline card */
+.plan-now {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  border-radius: 22px;
+  background: var(--plan-green-soft);
+}
+.plan-now dl,
+.plan-result dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.plan-now dl > div,
+.plan-result dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.plan-now dt,
+.plan-result dt {
+  font-weight: 600;
+}
+.plan-now dd,
+.plan-result dd {
+  margin: 0;
+  font-weight: 700;
+}
+.plan-profit {
+  padding-top: 8px;
+  border-top: 2px solid rgb(47 125 82 / 0.25);
+  font-size: 1.2rem;
+}
+.plan-basis {
+  margin: 0;
+  color: var(--plan-muted);
+  font-size: 0.95rem;
+}
+.plan-notice {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 18px;
+  border-radius: 22px;
+  background: var(--plan-peach);
+}
+.plan-notice p {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+/* Scenario cards */
+.plan-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plan-card {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 16px 16px 16px 20px;
+  border: 2px solid var(--plan-sand);
+  border-left-width: 10px;
+  border-radius: 20px;
+  background: var(--plan-cream);
+  color: inherit;
+  text-align: left;
+}
+.plan-card.tone-better,
+.plan-card.tone-same {
+  border-left-color: var(--plan-green);
+}
+.plan-card.tone-worse {
+  border-left-color: var(--plan-orange);
+}
+.plan-card.tone-loss {
+  border-left-color: var(--plan-red);
+}
+.plan-card-name {
+  font-weight: 800;
+  font-size: 1.15rem;
+}
+.plan-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.plan-chips span {
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: var(--plan-sand);
+  font-size: 0.92rem;
+}
+.plan-card-result strong {
+  font-size: 1.3rem;
+}
+
+/* Dialog */
+.plan-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(59 36 21 / 0.5);
+}
+.plan-dialog {
+  display: grid;
+  gap: 16px;
+  width: min(560px, 100%);
+  max-height: 94dvh;
+  overflow-y: auto;
+  padding: 20px 18px calc(20px + env(safe-area-inset-bottom, 0px));
+  border-radius: 28px 28px 0 0;
+  background: var(--plan-cream);
+}
+@media (min-width: 640px) {
+  .plan-overlay {
+    align-items: center;
+  }
+  .plan-dialog {
+    border-radius: 28px;
+  }
+}
+.plan-dialog h2 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+.plan-name {
+  min-height: 52px;
+  padding: 0 16px;
+  border: 2px solid var(--plan-sand);
+  border-radius: 16px;
+  background: #fff;
+  color: var(--plan-ink);
+  font: inherit;
+  font-size: 1.1rem;
+}
+.plan-field {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--plan-peach);
+}
+.plan-field-label {
+  font-weight: 700;
+}
+.plan-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.plan-stepper button {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--plan-cream);
+  color: var(--plan-ink);
+  font-size: 1.9rem;
+  line-height: 1;
+}
+.plan-stepper button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.plan-stepper output {
+  flex: 1;
+  text-align: center;
+  font-size: 1.7rem;
+  font-weight: 800;
+}
+
+/* Live result */
+.plan-result {
+  display: grid;
+  gap: 6px;
+  padding: 18px;
+  border-radius: 22px;
+}
+.plan-result p {
+  margin: 0;
+}
+.plan-result-label {
+  font-weight: 600;
+}
+.plan-result-amount {
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.plan-result-note {
+  font-weight: 700;
+}
+.plan-result dl {
+  margin-top: 8px;
+}
+.plan-result.tone-better,
+.plan-result.tone-same {
+  background: linear-gradient(135deg, var(--plan-green), var(--plan-green-2));
+  color: #fff;
+}
+.plan-result.tone-worse {
+  background: var(--plan-peach);
+}
+.plan-result.tone-loss {
+  background: var(--plan-red-soft);
+  color: var(--plan-red);
+}
+.plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.plan-actions .plan-danger {
+  margin-right: auto;

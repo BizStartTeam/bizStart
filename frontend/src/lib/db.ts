@@ -16,6 +16,8 @@ export type Budget = {
   currency: "KES";
   items: BudgetItem[];
   updatedAt: number;
+  /** Deleted on this device; kept until the server confirms the delete. */
+  deleted?: boolean;
 };
 /** One money movement of an existing business. */
 export type Entry = {
@@ -27,15 +29,37 @@ export type Entry = {
   note: string;
   createdAt: number;
 };
+/** A "what if?" for the running business, e.g. sales drop by 20%. */
+export type Scenario = {
+  id: string;
+  /** Server business it belongs to (the newest budget). Empty until one exists. */
+  budgetId?: string;
+  name: string;
+  /** Whole percent, -100…100. */
+  salesChange: number;
+  /** Whole percent, -100…100. */
+  costChange: number;
+  /** Share of the monthly profit put aside, 0…100. */
+  savings: number;
+  updatedAt: number;
+  /** Deleted on this device; kept until the server confirms the delete. */
+  deleted?: boolean;
+};
 class BizStartDatabase extends Dexie {
   budgets!: Table<Budget, string>;
   entries!: Table<Entry, string>;
+  scenarios!: Table<Scenario, string>;
   constructor() {
     super("bizstart-ui");
     this.version(1).stores({ budgets: "id, updatedAt" });
     this.version(2).stores({
       budgets: "id, updatedAt",
       entries: "id, createdAt",
+    });
+    this.version(3).stores({
+      budgets: "id, updatedAt",
+      entries: "id, createdAt",
+      scenarios: "id, updatedAt",
     });
   }
 }

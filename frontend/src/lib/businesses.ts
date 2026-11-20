@@ -7,7 +7,7 @@
  * the item `unit`, which the backend does not have.
  */
 import { api, ApiError } from "./api";
-import type { Budget, BudgetItem } from "./db";
+import { db, type Budget, type BudgetItem } from "./db";
 
 export type ApiStartupItem = {
   id: string;
@@ -107,11 +107,17 @@ export async function removeBusiness(id: string): Promise<void> {
 
 /**
  * Two-way sync: server rows win when newer, local-only budgets are uploaded.
+ * Budgets deleted while offline (`deleted` tombstones) are deleted on the server first.
  * Returns the merged list (newest first) to store locally.
  */
 export async function syncBudgets(local: Budget[]): Promise<Budget[]> {
+  for (const gone of local.filter((budget) => budget.deleted)) {
+    await removeBusiness(gone.id);
+    await db.budgets.delete(gone.id);
+  }
+  const live = local.filter((budget) => !budget.deleted);
   const remote = await fetchBusinesses();
-  const localById = new Map(local.map((budget) => [budget.id, budget]));
+  const localById = new Map(live.map((budget) => [budget.id, budget]));
   const merged: Budget[] = [];
   for (const business of remote) {
     const mine = localById.get(business.id);
