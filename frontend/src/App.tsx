@@ -6,30 +6,22 @@ import { Welcome } from "./components/Welcome";
 import { BusinessPage } from "./components/BusinessPage";
 import { IdeaPage } from "./components/IdeaPage";
 import { GuidePage } from "./components/GuidePage";
-import { LoginDialog } from "./components/LoginDialog";
-import { PlanIcon, PlanPage } from "./components/PlanPage";
-import { ScenarioEditor } from "./components/ScenarioEditor";
-import { db, type Budget, type Entry, type Scenario } from "./lib/db";
-import { isLoggedIn, login, logout } from "./lib/api";
+import { LoginDialog, type AuthMode } from "./components/LoginDialog";
+import { db, type Budget, type Entry } from "./lib/db";
+import { currentUser, isLoggedIn, login, logout, register } from "./lib/api";
 import {
   pushBusiness,
   removeBusiness,
   stamp,
   syncBudgets,
 } from "./lib/businesses";
-import {
-  pushScenario,
-  removeScenario,
-  stampScenario,
-  syncScenarios,
-} from "./lib/Scenarios.ts";
-import { monthlyBaseline, newestFirst } from "./lib/scenarioMath";
-import { planCopy } from "./lib/planCopy";
 import { copy, type Language } from "./lib/copy";
 import type { BusinessTypeId } from "./lib/catalog";
 import "./App.css";
 
-type Page = "home" | "business" | "idea" | "plan" | "guide";
+const BRAND = "Biashangu";
+
+type Page = "home" | "business" | "idea" | "guide";
 
 const languages: { id: Language; short: string; name: string }[] = [
   { id: "en", short: "EN", name: "English" },
@@ -49,16 +41,15 @@ function App() {
   const [page, setPage] = useState<Page>("home");
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [entries, setEntries] = useState<Entry[]>([]);
-  const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [editing, setEditing] = useState<Budget | "new" | null>(null);
-  const [editingScenario, setEditingScenario] = useState<Scenario | "new" | null>(null);
   const [newKind, setNewKind] = useState<BusinessTypeId>("other");
   const [adding, setAdding] = useState<Entry["kind"] | null>(null);
   const [storageError, setStorageError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState(false);
   const [loggedIn, setLoggedIn] = useState(isLoggedIn);
-  const [signingIn, setSigningIn] = useState(false);
+  const [userName, setUserName] = useState(currentUser);
+  const [authMode, setAuthMode] = useState<AuthMode | null>(null);
   const t = copy[language];
 
   useEffect(() => {
@@ -75,14 +66,12 @@ function App() {
     Promise.all([
       db.budgets.orderBy("updatedAt").reverse().toArray(),
       db.entries.orderBy("createdAt").reverse().toArray(),
-      db.scenarios.orderBy("updatedAt").reverse().toArray(),
     ])
-      .then(([budgetRows, entryRows, scenarioRows]) => {
+      .then(([budgetRows, entryRows]) => {
         if (!active) return;
         // Rows marked `deleted` only wait for the server to confirm; don't show them.
         setBudgets(budgetRows.filter((budget) => !budget.deleted));
         setEntries(entryRows);
-        setScenarios(scenarioRows.filter((scenario) => !scenario.deleted));
         if (isLoggedIn()) void syncWithServer();
       })
       .catch(() => {
@@ -103,35 +92,32 @@ function App() {
   }, [notice]);
 
   /**
-   * Pull businesses and scenarios from Django, push local-only/newer ones and
-   * pending deletes; cache the result in Dexie. Always reads Dexie, so it also
-   * sees rows deleted while offline.
+   * Pull businesses from Django, push local-only/newer ones and pending
+   * deletes; cache the result in Dexie. Always reads Dexie, so it also sees
+   * rows deleted while offline.
    */
   async function syncWithServer() {
     try {
       const mergedBudgets = await syncBudgets(await db.budgets.toArray());
       await db.budgets.bulkPut(mergedBudgets);
-      setBudgets(mergedBudgets);
-      const mergedScenarios = await syncScenarios(
-        await db.scenarios.toArray(),
-        mergedBudgets.map((budget) => budget.id),
-      );
-      await db.scenarios.bulkPut(mergedScenarios);
-      setScenarios(mergedScenarios);
+      setBudgets(mergedBudgets.filter((budget) => !budget.deleted));
     } catch {
       // Offline or server down – keep working from the local copy.
       setLoggedIn(isLoggedIn());
     }
   }
-  async function signIn(username: string, password: string) {
-    await login(username, password);
+  async function authenticate(mode: AuthMode, username: string, password: string) {
+    if (mode === "register") await register(username, password);
+    else await login(username, password);
     setLoggedIn(true);
-    setSigningIn(false);
+    setUserName(currentUser());
+    setAuthMode(null);
     await syncWithServer();
   }
   function signOut() {
     logout();
     setLoggedIn(false);
+    setUserName(null);
   }
 
   function go(next: Page) {
@@ -172,42 +158,6 @@ function App() {
       }
     }
   }
-  async function saveScenario(scenario: Scenario) {
-    await db.scenarios.put(scenario);
-    let saved = scenario;
-    if (loggedIn && scenario.budgetId) {
-      try {
-        saved = stampScenario(
-          scenario,
-          await pushScenario({ ...scenario, budgetId: scenario.budgetId }),
-        );
-        await db.scenarios.put(saved);
-      } catch {
-        // Saved locally; it will be uploaded on the next sync.
-      }
-    }
-    setScenarios((current) =>
-      [saved, ...current.filter((item) => item.id !== saved.id)].sort(newestFirst),
-    );
-    setEditingScenario(null);
-    setNotice(true);
-  }
-  async function deleteScenario(id: string) {
-    const scenario = scenarios.find((item) => item.id === id);
-    setScenarios((current) => current.filter((item) => item.id !== id));
-    setEditingScenario(null);
-    if (!scenario) return;
-    // Tombstone first: offline, the server delete is retried on the next sync.
-    await db.scenarios.put({ ...scenario, deleted: true, updatedAt: Date.now() });
-    if (loggedIn) {
-      try {
-        await removeScenario(id);
-        await db.scenarios.delete(id);
-      } catch {
-        // Will be retried on the next sync.
-      }
-    }
-  }
   async function saveEntry(entry: Entry) {
     await db.entries.put(entry);
     setEntries((current) => [entry, ...current]);
@@ -223,11 +173,10 @@ function App() {
     }
   }
 
-  const navigation: { id: Page; icon?: IconName; label: string }[] = [
+  const navigation: { id: Page; icon: IconName; label: string }[] = [
     { id: "home", icon: "home", label: t.home },
     { id: "business", icon: "shop", label: t.business },
     { id: "idea", icon: "bulb", label: t.idea },
-    { id: "plan", label: planCopy[language].nav },
     { id: "guide", icon: "book", label: t.guide },
   ];
   const navButtons = navigation.map((item) => (
@@ -238,7 +187,7 @@ function App() {
       onClick={() => go(item.id)}
     >
       <span className="nav-icon">
-        {item.icon ? <Icon name={item.icon} size={24} /> : <PlanIcon size={24} />}
+        <Icon name={item.icon} size={24} />
       </span>
       <span className="nav-label">{item.label}</span>
     </button>
@@ -250,30 +199,63 @@ function App() {
         {t.skip}
       </a>
       <header className="topbar">
-        <button className="brand" onClick={() => go("home")} aria-label="BizStart">
+        <button className="brand" onClick={() => go("home")} aria-label={BRAND}>
           <img src="/brand.svg" alt="" width="44" height="44" />
           <span className="brand-name">
-            <span className="b1">Biz</span>
-            <span className="b2">Start</span>
+            <span className="b1">Biash</span>
+            <span className="b2">angu</span>
           </span>
         </button>
-        <nav className="top-nav" aria-label="BizStart">
+        <nav className="top-nav" aria-label={BRAND}>
           {navButtons}
         </nav>
-        <div className="language-switch" role="group" aria-label={t.language}>
-          <Icon name="globe" size={18} />
-          {languages.map((item) => (
-            <button
-              key={item.id}
-              lang={item.id}
-              aria-label={item.name}
-              aria-pressed={language === item.id}
-              className={language === item.id ? "active" : ""}
-              onClick={() => setLanguage(item.id)}
-            >
-              {item.short}
-            </button>
-          ))}
+        <div className="topbar-tools">
+          <div className="language-switch" role="group" aria-label={t.language}>
+            <Icon name="globe" size={18} />
+            {languages.map((item) => (
+              <button
+                key={item.id}
+                lang={item.id}
+                aria-label={item.name}
+                aria-pressed={language === item.id}
+                className={language === item.id ? "active" : ""}
+                onClick={() => setLanguage(item.id)}
+              >
+                {item.short}
+              </button>
+            ))}
+          </div>
+          <div className="account-bar" role="group" aria-label={t.account}>
+            {loggedIn ? (
+              <>
+                <span className="account-chip" title={userName ?? undefined}>
+                  <Icon name="people" size={18} />
+                  <span className="account-name">{userName ?? t.account}</span>
+                </span>
+                <button type="button" className="account-button" onClick={signOut}>
+                  {t.signOut}
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="account-button"
+                  onClick={() => setAuthMode("login")}
+                >
+                  <Icon name="people" size={18} />
+                  {t.signIn}
+                </button>
+                <button
+                  type="button"
+                  className="account-button account-button-primary"
+                  onClick={() => setAuthMode("register")}
+                >
+                  {t.createAccount}
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
@@ -314,18 +296,6 @@ function App() {
             }}
             onOpen={(budget) => setEditing(budget)}
             loggedIn={loggedIn}
-            onSignIn={() => setSigningIn(true)}
-            onSignOut={signOut}
-          />
-        )}
-        {page === "plan" && (
-          <PlanPage
-            language={language}
-            entries={entries}
-            scenarios={scenarios}
-            loading={loading}
-            onEdit={setEditingScenario}
-            onBusiness={() => go("business")}
           />
         )}
         {page === "guide" && (
@@ -343,7 +313,7 @@ function App() {
         </footer>
       </main>
 
-      <nav className="bottom-nav" aria-label="BizStart">
+      <nav className="bottom-nav" aria-label={BRAND}>
         {navButtons}
       </nav>
 
@@ -362,23 +332,12 @@ function App() {
           onSave={saveEntry}
         />
       )}
-      {signingIn && (
+      {authMode && (
         <LoginDialog
           t={t}
-          onClose={() => setSigningIn(false)}
-          onLogin={signIn}
-        />
-      )}
-      {editingScenario && (
-        <ScenarioEditor
-          scenario={editingScenario === "new" ? undefined : editingScenario}
-          budgetId={budgets[0]?.id}
-          count={scenarios.length}
-          base={monthlyBaseline(entries)}
-          language={language}
-          onClose={() => setEditingScenario(null)}
-          onSave={saveScenario}
-          onDelete={deleteScenario}
+          initialMode={authMode}
+          onClose={() => setAuthMode(null)}
+          onSubmit={authenticate}
         />
       )}
       {editing && (

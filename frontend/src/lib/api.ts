@@ -1,7 +1,9 @@
 /** Thin fetch wrapper for the Django REST API with JWT (simplejwt) auth. */
 
 const API_URL = (import.meta.env.VITE_API_URL ?? "/api").replace(/\/$/, "");
+// Storage keys keep the old "bizstart" prefix so existing users stay signed in.
 const TOKENS_KEY = "bizstart-tokens";
+const USER_KEY = "bizstart-user";
 
 type Tokens = { access: string; refresh: string };
 
@@ -32,22 +34,52 @@ function writeTokens(tokens: Tokens | null) {
   }
 }
 
+function writeUser(username: string | null) {
+  try {
+    if (username) localStorage.setItem(USER_KEY, username);
+    else localStorage.removeItem(USER_KEY);
+  } catch {
+    /* Storage blocked – the name just won't be shown. */
+  }
+}
+
 export function isLoggedIn(): boolean {
   return readTokens() !== null;
 }
 
-export async function login(username: string, password: string): Promise<void> {
-  const response = await fetch(`${API_URL}/token/`, {
+/** Name of the signed-in user, if known. */
+export function currentUser(): string | null {
+  if (!isLoggedIn()) return null;
+  try {
+    return localStorage.getItem(USER_KEY);
+  } catch {
+    return null;
+  }
+}
+
+async function requestTokens(path: string, username: string, password: string) {
+  const response = await fetch(`${API_URL}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ username, password }),
   });
   if (!response.ok) throw new ApiError(response.status, await safeJson(response));
   writeTokens((await response.json()) as Tokens);
+  writeUser(username);
+}
+
+export function login(username: string, password: string): Promise<void> {
+  return requestTokens("/token/", username, password);
+}
+
+/** Create a new account; the server answers with tokens, so the user is signed in. */
+export function register(username: string, password: string): Promise<void> {
+  return requestTokens("/auth/register/", username, password);
 }
 
 export function logout() {
   writeTokens(null);
+  writeUser(null);
 }
 
 async function refreshAccess(): Promise<boolean> {

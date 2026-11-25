@@ -15,8 +15,6 @@ export function IdeaPage({
   onStart,
   onOpen,
   loggedIn,
-  onSignIn,
-  onSignOut,
 }: {
   t: Text;
   language: Language;
@@ -26,8 +24,6 @@ export function IdeaPage({
   onStart: (kind: BusinessTypeId) => void;
   onOpen: (budget: Budget) => void;
   loggedIn: boolean;
-  onSignIn: () => void;
-  onSignOut: () => void;
 }) {
   return (
     <div className="idea-page">
@@ -112,19 +108,10 @@ export function IdeaPage({
             })}
           </div>
         )}
-        <div className="account-row">
-          <p className="device-note">
-            <Icon name="device" size={16} />
-            {loggedIn ? t.savedOnline : t.savedHere}
-          </p>
-          <button
-            type="button"
-            className="link-button"
-            onClick={loggedIn ? onSignOut : onSignIn}
-          >
-            {loggedIn ? t.signOut : t.signIn}
-          </button>
-        </div>
+        <p className="device-note">
+          <Icon name="device" size={16} />
+          {loggedIn ? t.savedOnline : t.savedHere}
+        </p>
       </section>
     </div>
   );

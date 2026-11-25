@@ -1,4 +1,4 @@
-# BizStart frontend
+# Biashangu frontend
 
 React + TypeScript + Vite. A lightweight interface for preparing a small-business start-up budget in Kakuma, with amounts in Kenyan shillings.
 
