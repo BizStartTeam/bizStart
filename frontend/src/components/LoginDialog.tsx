@@ -1,23 +1,31 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Icon } from "./Icon";
+import { ApiError } from "../lib/api";
 import type { Text } from "../lib/copy";
 
-/** Sign in with an existing Django account (JWT). No sign-up in the app yet. */
+export type AuthMode = "login" | "register";
+
+/** Log in or create an account (Django JWT). The app also works without one. */
 export function LoginDialog({
   t,
+  initialMode,
   onClose,
-  onLogin,
+  onSubmit,
 }: {
   t: Text;
+  initialMode: AuthMode;
   onClose: () => void;
-  onLogin: (username: string, password: string) => Promise<void>;
+  onSubmit: (mode: AuthMode, username: string, password: string) => Promise<void>;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const [mode, setMode] = useState<AuthMode>(initialMode);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [repeat, setRepeat] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const registering = mode === "register";
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -29,14 +37,27 @@ export function LoginDialog({
     };
   }, []);
 
+  function switchMode(next: AuthMode) {
+    setMode(next);
+    setError(null);
+    setRepeat("");
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (registering && password !== repeat) {
+      setError(t.passwordMismatch);
+      return;
+    }
     setBusy(true);
-    setError(false);
+    setError(null);
     try {
-      await onLogin(username.trim(), password);
-    } catch {
-      setError(true);
+      await onSubmit(mode, username.trim(), password);
+    } catch (problem) {
+      const body = problem instanceof ApiError ? problem.body : null;
+      const nameTaken =
+        registering && typeof body === "object" && body !== null && "username" in body;
+      setError(registering ? (nameTaken ? t.usernameTaken : t.registerError) : t.signInError);
       setBusy(false);
     }
   }
@@ -53,7 +74,7 @@ export function LoginDialog({
     >
       <form onSubmit={submit}>
         <div className="sheet-head">
-          <h2 id="login-title">{t.signIn}</h2>
+          <h2 id="login-title">{registering ? t.createAccount : t.signIn}</h2>
           <button
             type="button"
             className="icon-button"
@@ -64,6 +85,30 @@ export function LoginDialog({
             <Icon name="close" size={24} />
           </button>
         </div>
+
+        <div className="auth-tabs" role="group" aria-label={t.account}>
+          <button
+            type="button"
+            aria-pressed={!registering}
+            className={!registering ? "active" : ""}
+            onClick={() => switchMode("login")}
+            disabled={busy}
+          >
+            {t.signIn}
+          </button>
+          <button
+            type="button"
+            aria-pressed={registering}
+            className={registering ? "active" : ""}
+            onClick={() => switchMode("register")}
+            disabled={busy}
+          >
+            {t.createAccount}
+          </button>
+        </div>
+
+        <p className="auth-why">{t.accountWhy}</p>
+
         <fieldset disabled={busy} className="login-fields">
           <label className="note-field">
             <Icon name="people" size={20} />
@@ -71,6 +116,7 @@ export function LoginDialog({
             <input
               required
               autoComplete="username"
+              autoCapitalize="none"
               placeholder={t.username}
               value={username}
               onChange={(event) => setUsername(event.target.value)}
@@ -82,16 +128,30 @@ export function LoginDialog({
             <input
               required
               type="password"
-              autoComplete="current-password"
+              autoComplete={registering ? "new-password" : "current-password"}
               placeholder={t.password}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
           </label>
+          {registering && (
+            <label className="note-field">
+              <Icon name="check" size={20} />
+              <span className="sr-only">{t.passwordAgain}</span>
+              <input
+                required
+                type="password"
+                autoComplete="new-password"
+                placeholder={t.passwordAgain}
+                value={repeat}
+                onChange={(event) => setRepeat(event.target.value)}
+              />
+            </label>
+          )}
         </fieldset>
         {error && (
           <p className="error-message" role="alert">
-            {t.signInError}
+            {error}
           </p>
         )}
         <div className="editor-actions">
@@ -101,11 +161,11 @@ export function LoginDialog({
             onClick={onClose}
             disabled={busy}
           >
-            {t.cancel}
+            {t.noAccount}
           </button>
           <button type="submit" className="button button-primary" disabled={busy}>
             <Icon name="check" size={22} stroke={2.6} />
-            {busy ? t.loading : t.signIn}
+            {busy ? t.loading : registering ? t.createAccount : t.signIn}
           </button>
         </div>
       </form>

@@ -69,6 +69,14 @@ type Copy = {
   username: string;
   password: string;
   signInError: string;
+  account: string;
+  createAccount: string;
+  passwordAgain: string;
+  passwordMismatch: string;
+  usernameTaken: string;
+  registerError: string;
+  accountWhy: string;
+  noAccount: string;
   saved: string;
   close: string;
   guideBusiness: string[];
@@ -157,11 +165,19 @@ const en: Copy = {
   saveError: "Not saved. Try again.",
   savedHere: "Saved on this phone only",
   savedOnline: "Saved in your account",
-  signIn: "Sign in",
+  signIn: "Log in",
   signOut: "Sign out",
   username: "User name",
   password: "Password",
   signInError: "Wrong name or password.",
+  account: "Account",
+  createAccount: "Create account",
+  passwordAgain: "Repeat password",
+  passwordMismatch: "The two passwords are not the same.",
+  usernameTaken: "This user name is taken. Choose another one.",
+  registerError: "Could not create the account. Try again.",
+  accountWhy: "An account is optional. It keeps your plans safe and lets you open them on another phone.",
+  noAccount: "Use without account",
   saved: "Saved!",
   close: "Close",
   guideBusiness: [
@@ -265,6 +281,14 @@ export const copy: Record<Language, Copy> = {
     username: "Jina la mtumiaji",
     password: "Nenosiri",
     signInError: "Jina au nenosiri si sahihi.",
+    account: "Akaunti",
+    createAccount: "Fungua akaunti",
+    passwordAgain: "Rudia nenosiri",
+    passwordMismatch: "Manenosiri mawili hayafanani.",
+    usernameTaken: "Jina hili limeshachukuliwa. Chagua jingine.",
+    registerError: "Imeshindikana kufungua akaunti. Jaribu tena.",
+    accountWhy: "Akaunti si lazima. Inahifadhi mipango yako salama na unaweza kuifungua kwenye simu nyingine.",
+    noAccount: "Tumia bila akaunti",
     saved: "Imehifadhiwa!",
     close: "Funga",
     guideBusiness: [
@@ -365,6 +389,14 @@ export const copy: Record<Language, Copy> = {
     username: "Nom d’utilisateur",
     password: "Mot de passe",
     signInError: "Nom ou mot de passe incorrect.",
+    account: "Compte",
+    createAccount: "Créer un compte",
+    passwordAgain: "Répétez le mot de passe",
+    passwordMismatch: "Les deux mots de passe ne sont pas identiques.",
+    usernameTaken: "Ce nom est déjà pris. Choisissez-en un autre.",
+    registerError: "Impossible de créer le compte. Réessayez.",
+    accountWhy: "Le compte est facultatif. Il garde vos plans en sécurité et vous permet de les ouvrir sur un autre téléphone.",
+    noAccount: "Utiliser sans compte",
     saved: "Enregistré !",
     close: "Fermer",
     guideBusiness: [
