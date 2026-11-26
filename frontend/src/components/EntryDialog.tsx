@@ -8,15 +8,31 @@ import type { Language, Text } from "../lib/copy";
 import type { Entry } from "../lib/db";
 import { availableCents } from "../lib/money";
 
-/** Add one sale (kind "in") or one cost (kind "out"). Costs start with a picture grid. */
+/** "YYYY-MM-DD" in local time, as used by <input type="date">. */
+function dayKey(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+function daysAgo(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() - days);
+  return dayKey(date);
+}
+
+/**
+ * Add one sale (kind "in") or one cost (kind "out"). Costs start with a
+ * picture grid unless a category is given (e.g. "stock").
+ */
 export function EntryDialog({
   kind,
+  initialCategory,
   t,
   language,
   onClose,
   onSave,
 }: {
   kind: Entry["kind"];
+  initialCategory?: string;
   t: Text;
   language: Language;
   onClose: () => void;
@@ -24,13 +40,18 @@ export function EntryDialog({
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [category, setCategory] = useState<string | null>(
-    kind === "in" ? "sale" : null,
+    initialCategory ?? (kind === "in" ? "sale" : null),
   );
+  const [day, setDay] = useState(() => daysAgo(0));
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
   const isCost = kind === "out";
+  const isStock = initialCategory === "stock";
+  const heading = isStock ? t.addStock : isCost ? t.addCost : t.addSale;
+  const today = daysAgo(0);
+  const yesterday = daysAgo(1);
   const title = category ? t.howMuch : t.whatFor;
 
   useEffect(() => {
@@ -59,12 +80,19 @@ export function EntryDialog({
         category,
         amount,
         note: note.trim(),
-        createdAt: Date.now(),
+        createdAt: entryTime(day),
       });
     } catch {
       setError(true);
       setSaving(false);
     }
+  }
+
+  /** Today keeps the real time; an earlier day is stored at noon of that day. */
+  function entryTime(value: string): number {
+    if (!value || value >= today) return Date.now();
+    const [year, month, date] = value.split("-").map(Number);
+    return new Date(year, month - 1, date, 12).getTime();
   }
 
   const selected = category ? categoryInfo(category) : null;
@@ -86,11 +114,11 @@ export function EntryDialog({
             <Icon name={isCost ? "minus" : "plus"} size={30} stroke={3} />
           </span>
           <h2 id="entry-title">
-            {isCost ? t.addCost : t.addSale}
+            {heading}
             <small>{title}</small>
           </h2>
           <Say
-            text={`${isCost ? t.addCost : t.addSale}. ${title}`}
+            text={`${heading}. ${title}`}
             language={language}
             label={t.listen}
           />
@@ -155,6 +183,38 @@ export function EntryDialog({
               label={t.howMuch}
               clearLabel={t.clear}
             />
+            <div className="date-row" role="group" aria-label={t.date}>
+              <button
+                type="button"
+                aria-pressed={day === today}
+                className={`chip ${day === today ? "chip-on" : ""}`}
+                onClick={() => setDay(today)}
+              >
+                <Icon name="sun" size={18} />
+                {t.today}
+              </button>
+              <button
+                type="button"
+                aria-pressed={day === yesterday}
+                className={`chip ${day === yesterday ? "chip-on" : ""}`}
+                onClick={() => setDay(yesterday)}
+              >
+                {t.yesterday}
+              </button>
+              <label
+                className={`chip date-pick ${day !== today && day !== yesterday ? "chip-on" : ""}`}
+              >
+                <Icon name="calendar" size={18} />
+                <span className="sr-only">{t.date}</span>
+                <input
+                  type="date"
+                  required
+                  max={today}
+                  value={day}
+                  onChange={(event) => setDay(event.target.value)}
+                />
+              </label>
+            </div>
             <label className="note-field">
               <Icon name="plans" size={20} />
               <span className="sr-only">{t.note}</span>

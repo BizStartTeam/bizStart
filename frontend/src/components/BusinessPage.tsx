@@ -34,7 +34,7 @@ export function BusinessPage({
   language: Language;
   entries: Entry[];
   loading: boolean;
-  onAdd: (kind: Entry["kind"]) => void;
+  onAdd: (kind: Entry["kind"], category?: string) => void;
   onDelete: (id: string) => void;
 }) {
   const [period, setPeriod] = useState<Period>("today");
@@ -150,6 +150,15 @@ export function BusinessPage({
           <span className="add-label">
             <Icon name="wallet" size={22} />
             {t.addCost}
+          </span>
+        </button>
+        <button className="add-button add-stock" onClick={() => onAdd("out", "stock")}>
+          <span className="add-circle" aria-hidden="true">
+            <Icon name="box" size={34} stroke={2.4} />
+          </span>
+          <span className="add-label">
+            <Icon name="plus" size={22} stroke={3} />
+            {t.addStock}
           </span>
         </button>
       </div>

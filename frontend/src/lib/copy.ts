@@ -27,6 +27,9 @@ type Copy = {
   month: string;
   addSale: string;
   addCost: string;
+  addStock: string;
+  date: string;
+  yesterday: string;
   whereMoneyGoes: string;
   latest: string;
   noEntries: string;
@@ -106,6 +109,9 @@ const en: Copy = {
   month: "30 days",
   addSale: "I sold",
   addCost: "I paid",
+  addStock: "I bought stock",
+  date: "Date",
+  yesterday: "Yesterday",
   whereMoneyGoes: "Where money goes",
   latest: "Latest",
   noEntries: "Nothing yet. Tap plus or minus.",
@@ -217,6 +223,9 @@ export const copy: Record<Language, Copy> = {
     month: "Siku 30",
     addSale: "Nimeuza",
     addCost: "Nimelipa",
+    addStock: "Nimenunua bidhaa",
+    date: "Tarehe",
+    yesterday: "Jana",
     whereMoneyGoes: "Pesa inakwenda wapi",
     latest: "Za karibuni",
     noEntries: "Bado hakuna. Bonyeza jumlisha au toa.",
@@ -325,6 +334,9 @@ export const copy: Record<Language, Copy> = {
     month: "30 jours",
     addSale: "J’ai vendu",
     addCost: "J’ai payé",
+    addStock: "J’ai acheté du stock",
+    date: "Date",
+    yesterday: "Hier",
     whereMoneyGoes: "Où va l’argent",
     latest: "Récents",
     noEntries: "Rien pour l’instant. Touchez plus ou moins.",

@@ -43,7 +43,9 @@ function App() {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [editing, setEditing] = useState<Budget | "new" | null>(null);
   const [newKind, setNewKind] = useState<BusinessTypeId>("other");
-  const [adding, setAdding] = useState<Entry["kind"] | null>(null);
+  const [adding, setAdding] = useState<{ kind: Entry["kind"]; category?: string } | null>(
+    null,
+  );
   const [storageError, setStorageError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState(false);
@@ -160,7 +162,10 @@ function App() {
   }
   async function saveEntry(entry: Entry) {
     await db.entries.put(entry);
-    setEntries((current) => [entry, ...current]);
+    // Entries can be dated in the past, so keep the list newest first.
+    setEntries((current) =>
+      [entry, ...current].sort((a, b) => b.createdAt - a.createdAt),
+    );
     setAdding(null);
     setNotice(true);
   }
@@ -279,7 +284,7 @@ function App() {
             language={language}
             entries={entries}
             loading={loading}
-            onAdd={(kind) => setAdding(kind)}
+            onAdd={(kind, category) => setAdding({ kind, category })}
             onDelete={deleteEntry}
           />
         )}
@@ -325,7 +330,8 @@ function App() {
       )}
       {adding && (
         <EntryDialog
-          kind={adding}
+          kind={adding.kind}
+          initialCategory={adding.category}
           t={t}
           language={language}
           onClose={() => setAdding(null)}
