@@ -205,7 +205,7 @@ function App() {
       </a>
       <header className="topbar">
         <button className="brand" onClick={() => go("home")} aria-label={BRAND}>
-          <img src="/brand.svg" alt="" width="44" height="44" />
+          <img src={`${import.meta.env.BASE_URL}brand.svg`} alt="" width="44" height="44" />
           <span className="brand-name">
             <span className="b1">Biash</span>
             <span className="b2">angu</span>
