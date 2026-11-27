@@ -137,7 +137,7 @@ const en: Copy = {
     tools: "Tools",
     other: "Other",
     sale: "Sale",
-    otherIn: "Other",
+    otherIn: "Other income source",
   },
   types: {
     fish: "Fish",
@@ -251,7 +251,7 @@ export const copy: Record<Language, Copy> = {
       tools: "Vifaa",
       other: "Nyingine",
       sale: "Mauzo",
-      otherIn: "Nyingine",
+      otherIn: "Chanzo kingine cha mapato",
     },
     types: {
       fish: "Samaki",
@@ -362,7 +362,7 @@ export const copy: Record<Language, Copy> = {
       tools: "Outils",
       other: "Autre",
       sale: "Vente",
-      otherIn: "Autre",
+      otherIn: "Autre source de revenu",
     },
     types: {
       fish: "Poisson",
